@@ -7,18 +7,33 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
-import com.example.mobileintro.data.sampleProducts
 import com.example.mobileintro.navigation.AboutRoute
 import com.example.mobileintro.navigation.ProductDetailRoute
 import com.example.mobileintro.navigation.ProductListRoute
+import com.example.mobileintro.platform.shareProduct
 import com.example.mobileintro.ui.screens.AboutScreen
+import com.example.mobileintro.ui.screens.ErrorScreen
+import com.example.mobileintro.ui.screens.LoadingScreen
 import com.example.mobileintro.ui.screens.ProductDetailScreen
 import com.example.mobileintro.ui.screens.ProductsScreen
+import com.example.mobileintro.ui.state.ProductsUiState
+import com.example.mobileintro.ui.viewmodel.ProductsViewModel
 
 @Composable
-fun ProductsApp() {
+fun ProductsApp(
+    productsViewModel:
+    ProductsViewModel = viewModel()
+) {
+
+    val context =
+        LocalContext.current
+
+    val uiState =
+        productsViewModel.uiState
 
     val backStack = remember {
         mutableStateListOf<Any>(
@@ -36,112 +51,156 @@ fun ProductsApp() {
         productId: Int
     ) {
         favoriteIds =
-            if (productId in favoriteIds) {
+            if (
+                productId in favoriteIds
+            ) {
                 favoriteIds - productId
             } else {
                 favoriteIds + productId
             }
     }
 
-    NavDisplay(
-        backStack = backStack,
+    when (
+        val state = uiState
+    ) {
 
-        onBack = {
-            if (backStack.size > 1) {
-                backStack.removeLastOrNull()
-            }
-        },
+        ProductsUiState.Loading -> {
+            LoadingScreen()
+        }
 
-        entryProvider = { key ->
+        is ProductsUiState.Error -> {
+            ErrorScreen(
+                message =
+                    state.message,
 
-            when (key) {
+                onRetry =
+                    productsViewModel::
+                    loadProducts
+            )
+        }
 
-                ProductListRoute ->
-                    NavEntry(key) {
+        is ProductsUiState.Success -> {
 
-                        ProductsScreen(
-                            products =
-                                sampleProducts,
+            val products =
+                state.products
 
-                            favoriteIds =
-                                favoriteIds,
+            NavDisplay(
+                backStack = backStack,
 
-                            onFavoriteClick =
-                                { productId ->
-
-                                    toggleFavorite(
-                                        productId
-                                    )
-                                },
-
-                            onProductClick =
-                                { product ->
-
-                                    backStack.add(
-                                        ProductDetailRoute(
-                                            productId =
-                                                product.id
-                                        )
-                                    )
-                                },
-
-                            onAboutClick = {
-                                backStack.add(
-                                    AboutRoute
-                                )
-                            }
-                        )
+                onBack = {
+                    if (
+                        backStack.size > 1
+                    ) {
+                        backStack
+                            .removeLastOrNull()
                     }
+                },
 
-                is ProductDetailRoute ->
-                    NavEntry(key) {
+                entryProvider = { key ->
 
-                        val product =
-                            sampleProducts
-                                .firstOrNull {
-                                    it.id ==
-                                            key.productId
-                                }
+                    when (key) {
 
-                        ProductDetailScreen(
-                            product = product,
+                        ProductListRoute ->
+                            NavEntry(key) {
 
-                            isFavorite =
-                                key.productId in
+                                ProductsScreen(
+                                    products =
+                                        products,
+
+                                    favoriteIds =
                                         favoriteIds,
 
-                            onFavoriteClick = {
-                                toggleFavorite(
-                                    key.productId
+                                    onFavoriteClick =
+                                        { productId ->
+
+                                            toggleFavorite(
+                                                productId
+                                            )
+                                        },
+
+                                    onProductClick =
+                                        { product ->
+
+                                            backStack.add(
+                                                ProductDetailRoute(
+                                                    productId =
+                                                        product.id
+                                                )
+                                            )
+                                        },
+
+                                    onAboutClick = {
+                                        backStack.add(
+                                            AboutRoute
+                                        )
+                                    }
                                 )
-                            },
-
-                            onBack = {
-                                backStack
-                                    .removeLastOrNull()
                             }
-                        )
-                    }
 
-                AboutRoute ->
-                    NavEntry(key) {
+                        is ProductDetailRoute ->
+                            NavEntry(key) {
 
-                        AboutScreen(
-                            onBack = {
-                                backStack
-                                    .removeLastOrNull()
+                                val product =
+                                    products
+                                        .firstOrNull {
+                                            it.id ==
+                                                    key.productId
+                                        }
+
+                                ProductDetailScreen(
+                                    product =
+                                        product,
+
+                                    isFavorite =
+                                        key.productId in
+                                                favoriteIds,
+
+                                    onFavoriteClick = {
+                                        toggleFavorite(
+                                            key.productId
+                                        )
+                                    },
+
+                                    onShareClick = {
+                                        product?.let {
+                                            shareProduct(
+                                                context =
+                                                    context,
+
+                                                product =
+                                                    it
+                                            )
+                                        }
+                                    },
+
+                                    onBack = {
+                                        backStack
+                                            .removeLastOrNull()
+                                    }
+                                )
                             }
-                        )
-                    }
 
-                else ->
-                    NavEntry(Unit) {
-                        Text(
-                            text =
-                                "Onbekende bestemming"
-                        )
+                        AboutRoute ->
+                            NavEntry(key) {
+
+                                AboutScreen(
+                                    onBack = {
+                                        backStack
+                                            .removeLastOrNull()
+                                    }
+                                )
+                            }
+
+                        else ->
+                            NavEntry(Unit) {
+                                Text(
+                                    text =
+                                        "Onbekende bestemming"
+                                )
+                            }
                     }
-            }
+                }
+            )
         }
-    )
+    }
 }
